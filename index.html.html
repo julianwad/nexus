@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus — Discord KI Assistent</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --bg2: #080d1a;
+    --panel: #0c1428;
+    --border: #1a2a4a;
+    --accent: #1e6bff;
+    --accent2: #00c8ff;
+    --text: #c8d8f0;
+    --text-dim: #4a6080;
+    --success: #00e887;
+    --error: #ff3a5c;
+    --glow: rgba(30, 107, 255, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(30,107,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,107,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 {
+    width: 400px; height: 400px;
+    background: rgba(30,107,255,0.08);
+    top: -100px; left: -100px;
+  }
+  .orb2 {
+    width: 300px; height: 300px;
+    background: rgba(0,200,255,0.06);
+    bottom: 0; right: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* Header */
+  header {
+    padding: 40px 0 20px;
+    text-align: center;
+    position: relative;
+  }
+
+  .logo-ascii {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(30,107,255,0.5);
+    margin-bottom: 16px;
+    letter-spacing: 0;
+    display: inline-block;
+    animation: flicker 4s infinite;
+  }
+
+  @keyframes flicker {
+    0%,95%,100% { opacity: 1; }
+    96% { opacity: 0.8; }
+    97% { opacity: 1; }
+    98% { opacity: 0.9; }
+  }
+
+  .tagline {
+    font-size: 14px;
+    color: var(--text-dim);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    font-weight: 300;
+  }
+
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 24px 0;
+  }
+
+  /* Tab navigation */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+  }
+
+  .tab:hover { color: var(--text); }
+
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    text-shadow: 0 0 10px rgba(30,107,255,0.5);
+  }
+
+  /* Panels */
+  .panel {
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Chat */
+  .chat-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 420px;
+    overflow-y: auto;
+    padding: 20px;
+    margin-bottom: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-box::-webkit-scrollbar { width: 4px; }
+  .chat-box::-webkit-scrollbar-track { background: transparent; }
+  .chat-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .message {
+    margin-bottom: 16px;
+    animation: msgIn 0.3s ease;
+  }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .message.user { text-align: right; }
+
+  .msg-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .message.user .msg-label { color: var(--accent2); }
+
+  .msg-bubble {
+    display: inline-block;
+    max-width: 80%;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: left;
+  }
+
+  .message.nexus .msg-bubble {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-left: 2px solid var(--accent);
+  }
+
+  .message.user .msg-bubble {
+    background: rgba(30,107,255,0.15);
+    border: 1px solid rgba(30,107,255,0.3);
+    color: var(--text);
+  }
+
+  .typing {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 12px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
+    border-radius: 6px;
+    display: inline-flex;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: bounce 1s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.15s; }
+  .dot:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes bounce {
+    0%,60%,100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* Input area */
+  .input-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--text-dim); }
+
+  .send-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 6px;
+    padding: 12px 24px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .send-btn:hover {
+    background: var(--accent2);
+    box-shadow: 0 0 20px rgba(0,200,255,0.3);
+  }
+
+  .send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Server Builder */
+  .server-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .server-type-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    letter-spacing: 1px;
+  }
+
+  .server-type-btn:hover,
+  .server-type-btn.selected {
+    border-color: var(--accent);
+    background: rgba(30,107,255,0.1);
+    color: var(--accent2);
+  }
+
+  .server-type-btn .icon {
+    font-size: 20px;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .generate-btn {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: 6px;
+    padding: 14px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 16px;
+  }
+
+  .generate-btn:hover {
+    box-shadow: 0 0 30px rgba(30,107,255,0.4);
+  }
+
+  .generate-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .result-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
+    border-radius: 6px;
+    padding: 20px;
+    font-size: 14px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    min-height: 200px;
+    display: none;
+  }
+
+  .result-box.visible { display: block; animation: fadeIn 0.3s ease; }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-top: 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Welcome message */
+  .welcome {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+  }
+  .welcome .big { font-size: 32px; margin-bottom: 8px; color: var(--accent); }
+  .welcome p { font-size: 14px; line-height: 1.6; }
+
+  /* Custom type input */
+  .custom-input {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    outline: none;
+    margin-bottom: 10px;
+    display: none;
+  }
+  .custom-input.visible { display: block; }
+  .custom-input:focus { border-color: var(--accent); }
+
+  /* Support */
+  .support-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin-bottom: 10px;
+  }
+  .support-item h3 {
+    color: var(--accent2);
+    font-size: 15px;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .support-item p {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .support-item p span {
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .discord-card {
+    background: linear-gradient(135deg, #5865F2, #404EED);
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+    margin-top: 10px;
+  }
+  .discord-card h3 { font-size: 20px; margin-bottom: 8px; }
+  .discord-card a {
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    text-decoration: none;
+    background: rgba(255,255,255,0.15);
+    padding: 8px 16px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-top: 10px;
+    transition: background 0.2s;
+  }
+  .discord-card a:hover { background: rgba(255,255,255,0.25); }
+
+  footer {
+    text-align: center;
+    padding: 30px 0;
+    color: var(--text-dim);
+    font-size: 12px;
+    letter-spacing: 2px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+</style>
+</head>
+<body>
+<!-- Login Screen -->
+<div id="loginScreen" style="display:none; position:fixed; inset:0; z-index:100; background:var(--bg); flex-direction:column; align-items:center; justify-content:center; text-align:center;">
+  <div style="position:relative; z-index:1; max-width:400px; padding:20px;">
+    <pre class="logo-ascii" style="font-size:8px;">
+  ███╗   ██╗███████╗██╗  ██╗██╗   ██╗███████╗
+  ████╗  ██║██╔════╝╚██╗██╔╝██║   ██║██╔════╝
+  ██╔██╗ ██║█████╗   ╚███╔╝ ██║   ██║███████╗
+  ██║╚██╗██║██╔══╝   ██╔██╗ ██║   ██║╚════██║
+  ██║ ╚████║███████╗██╔╝ ██╗╚██████╔╝███████║
+  ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝</pre>
+    <p style="color:var(--text-dim); letter-spacing:4px; font-size:12px; text-transform:uppercase; margin:16px 0 32px;">Discord KI Assistent</p>
+    <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:32px;">
+      <p style="color:var(--text); font-size:16px; margin-bottom:8px; font-weight:600;">Willkommen bei Nexus</p>
+      <p style="color:var(--text-dim); font-size:13px; margin-bottom:24px; line-height:1.6;">Melde dich mit Discord an um den KI Assistenten zu nutzen.</p>
+      <button onclick="loginWithDiscord()" style="background:#5865F2; border:none; border-radius:8px; padding:14px 28px; color:#fff; font-family:'Rajdhani',sans-serif; font-size:16px; font-weight:700; letter-spacing:2px; cursor:pointer; width:100%; display:flex; align-items:center; justify-content:center; gap:10px;" onmouseover="this.style.background='#4752C4'" onmouseout="this.style.background='#5865F2'">
+        <svg width="20" height="20" viewBox="0 0 71 55" fill="white" xmlns="http://www.w3.org/2000/svg"><path d="M60.1 4.9A58.5 58.5 0 0 0 45.5.6a40.7 40.7 0 0 0-1.8 3.7 54.1 54.1 0 0 0-16.3 0A39.4 39.4 0 0 0 25.6.6 58.4 58.4 0 0 0 11 5C1.6 19.1-.9 32.8.3 46.4a58.9 58.9 0 0 0 18 9.1 42.7 42.7 0 0 0 3.7-6 38.4 38.4 0 0 1-5.8-2.8l1.4-1.1a42 42 0 0 0 35.8 0l1.4 1.1a38.3 38.3 0 0 1-5.8 2.8 42.5 42.5 0 0 0 3.6 6 58.7 58.7 0 0 0 18-9C72.2 30.6 68.4 17 60.1 4.9ZM23.7 38.3c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.5 0 6.4 3.2 6.3 7.2 0 4-2.8 7.2-6.3 7.2Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.5 0 6.3 3.2 6.3 7.2 0 4-2.8 7.2-6.3 7.2Z"/></svg>
+        Mit Discord anmelden
+      </button>
+    </div>
+    <p style="color:var(--text-dim); font-size:11px; margin-top:16px; font-family:'Share Tech Mono',monospace;">NEXUS HUB — DISCORD KI TOOL</p>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="mainApp" style="display:none;">
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="container">
+  <header>
+    <pre class="logo-ascii">
+  ███╗   ██╗███████╗██╗  ██╗██╗   ██╗███████╗
+  ████╗  ██║██╔════╝╚██╗██╔╝██║   ██║██╔════╝
+  ██╔██╗ ██║█████╗   ╚███╔╝ ██║   ██║███████╗
+  ██║╚██╗██║██╔══╝   ██╔██╗ ██║   ██║╚════██║
+  ██║ ╚████║███████╗██╔╝ ██╗╚██████╔╝███████║
+  ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝</pre>
+    <p class="tagline">Discord KI Assistent</p>
+  </header>
+
+  <!-- User bar -->
+  <div style="display:flex; align-items:center; justify-content:space-between; background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 14px; margin-bottom:12px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <img id="userAvatar" style="display:none; width:28px; height:28px; border-radius:50%; border:1px solid var(--border);">
+      <span style="font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--accent2);">@<span id="userTag">...</span></span>
+    </div>
+    <button onclick="logout()" style="background:none; border:1px solid var(--border); border-radius:4px; padding:4px 12px; color:var(--text-dim); font-family:'Rajdhani',sans-serif; font-size:12px; letter-spacing:1px; cursor:pointer;" onmouseover="this.style.borderColor='var(--error)';this.style.color='var(--error)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">LOGOUT</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('chat')">KI Chat</button>
+    <button class="tab" onclick="switchTab('builder')">Server Builder</button>
+    <button class="tab" onclick="switchTab('support')">Support</button>
+    <button class="tab" onclick="switchTab('discord')">Discord</button>
+  </div>
+
+  <!-- KI Chat -->
+  <div class="panel active" id="panel-chat">
+    <div class="chat-box" id="chatBox">
+      <div class="welcome">
+        <div class="big">⚡</div>
+        <p>Stell mir alles rund um Discord!<br>Ideen für Server, Channels, Rollen, Bots und mehr.</p>
+      </div>
+    </div>
+    <div class="input-row">
+      <input class="chat-input" id="chatInput" type="text" placeholder="Stell eine Frage..." onkeydown="if(event.key==='Enter') sendMessage()">
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">Senden</button>
+    </div>
+    <div class="status-bar">
+      <div class="status-dot"></div>
+      <span>NEXUS ONLINE — Powered by Groq AI</span>
+    </div>
+  </div>
+
+  <!-- Server Builder -->
+  <div class="panel" id="panel-builder">
+    <div class="server-grid">
+      <button class="server-type-btn" onclick="selectType(this, 'Community Server')">
+        <span class="icon">🌐</span>Community Server
+      </button>
+      <button class="server-type-btn" onclick="selectType(this, 'Roleplay (RP) Server')">
+        <span class="icon">🎭</span>Roleplay Server
+      </button>
+      <button class="server-type-btn" onclick="selectType(this, 'Gaming Server')">
+        <span class="icon">🎮</span>Gaming Server
+      </button>
+      <button class="server-type-btn" onclick="selectType(this, 'Support / Projekt Server')">
+        <span class="icon">🛠️</span>Support Server
+      </button>
+      <button class="server-type-btn" onclick="selectType(this, 'custom')" style="grid-column: span 2;">
+        <span class="icon">✏️</span>Eigene Beschreibung
+      </button>
+    </div>
+    <input class="custom-input" id="customInput" type="text" placeholder="Beschreib deinen Server...">
+    <button class="generate-btn" id="generateBtn" onclick="generatePlan()" disabled>
+      Server Plan Generieren
+    </button>
+    <div class="result-box" id="resultBox"></div>
+  </div>
+
+  <!-- Support -->
+  <div class="panel" id="panel-support">
+    <div class="support-item">
+      <h3>Bot reagiert nicht</h3>
+      <p>Bot Berechtigungen im Server prüfen. Stelle sicher dass der Bot die Rolle <span>Administrator</span> oder die nötigen Einzelrechte hat.</p>
+    </div>
+    <div class="support-item">
+      <h3>Rollen werden nicht vergeben</h3>
+      <p>Die <span>Rollen-Reihenfolge</span> in den Server-Einstellungen prüfen. Die Bot-Rolle muss höher stehen als die zu vergebende Rolle.</p>
+    </div>
+    <div class="support-item">
+      <h3>Channel nicht sichtbar</h3>
+      <p>Channel Berechtigungen für die jeweilige Rolle prüfen. Unter <span>Channel bearbeiten → Berechtigungen</span> nachschauen.</p>
+    </div>
+    <div class="support-item">
+      <h3>Verify / Captcha funktioniert nicht</h3>
+      <p>Bot einladen, Berechtigungen setzen und sicherstellen dass der Bot in der <span>Rollen-Hierarchie</span> ganz oben steht.</p>
+    </div>
+  </div>
+
+  <!-- Discord -->
+  <div class="panel" id="panel-discord">
+    <div class="discord-card">
+      <h3>Tritt unserem Discord bei!</h3>
+      <p style="opacity:0.8; font-size:14px;">Support, Updates und Community</p>
+      <a href="https://discord.gg/Yj2cH7DccM" target="_blank">discord.gg/Yj2cH7DccM</a>
+    </div>
+  </div>
+
+  <footer>NEXUS v2.0 — DISCORD KI TOOL</footer>
+</div>
+</div>
+
+<script>
+const API_URL = "https://api.anthropic.com/v1/messages";
+const MODEL = "claude-haiku-4-5-20251001";
+const DISCORD_CLIENT_ID = "1508183954463920208";
+const REDIRECT_URI = encodeURIComponent(window.location.href.split('?')[0].split('#')[0]);
+
+let chatHistory = [];
+let selectedType = null;
+let currentUser = null;
+
+// Discord OAuth Login
+function loginWithDiscord() {
+  const scope = "identify";
+  const url = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${REDIRECT_URI}&response_type=token&scope=${scope}`;
+  window.location.href = url;
+}
+
+function logout() {
+  currentUser = null;
+  sessionStorage.removeItem('discord_user');
+  showLoginScreen();
+}
+
+function showLoginScreen() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('mainApp').style.display = 'none';
+}
+
+function showMainApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  if (currentUser) {
+    document.getElementById('userTag').textContent = currentUser.username;
+    if (currentUser.avatar) {
+      document.getElementById('userAvatar').src = `https://cdn.discordapp.com/avatars/${currentUser.id}/${currentUser.avatar}.png`;
+      document.getElementById('userAvatar').style.display = 'block';
+    }
+  }
+}
+
+async function fetchDiscordUser(token) {
+  const res = await fetch('https://discord.com/api/users/@me', {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return await res.json();
+}
+
+async function handleAuth() {
+  // Check session
+  const saved = sessionStorage.getItem('discord_user');
+  if (saved) {
+    currentUser = JSON.parse(saved);
+    showMainApp();
+    return;
+  }
+
+  // Check hash for token
+  const hash = window.location.hash.substring(1);
+  const params = new URLSearchParams(hash);
+  const token = params.get('access_token');
+
+  if (token) {
+    try {
+      const user = await fetchDiscordUser(token);
+      currentUser = user;
+      sessionStorage.setItem('discord_user', JSON.stringify(user));
+      window.history.replaceState({}, document.title, window.location.pathname);
+      showMainApp();
+    } catch(e) {
+      showLoginScreen();
+    }
+  } else {
+    showLoginScreen();
+  }
+}
+
+handleAuth();
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['chat','builder','support','discord'][i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+}
+
+function selectType(btn, type) {
+  document.querySelectorAll('.server-type-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedType = type;
+  document.getElementById('generateBtn').disabled = false;
+  const customInput = document.getElementById('customInput');
+  if (type === 'custom') {
+    customInput.classList.add('visible');
+  } else {
+    customInput.classList.remove('visible');
+  }
+}
+
+async function callGroq(messages, system) {
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 1500,
+      system: system,
+      messages: messages
+    })
+  });
+  if (!response.ok) throw new Error(response.status);
+  const data = await response.json();
+  return data.content[0].text;
+}
+
+function addMessage(role, text) {
+  const box = document.getElementById('chatBox');
+  if (box.querySelector('.welcome')) box.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'message ' + (role === 'user' ? 'user' : 'nexus');
+  div.innerHTML = `<div class="msg-label">${role === 'user' ? 'Du' : 'Nexus'}</div><div class="msg-bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = 'message nexus';
+  div.id = 'typing';
+  div.innerHTML = '<div class="msg-label">Nexus</div><div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  document.getElementById('sendBtn').disabled = true;
+  addMessage('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  showTyping();
+  try {
+    const system = "Du bist Nexus, ein hilfreicher Discord-Assistent. Hilf beim Aufbauen von Servern, Ideen für Channels, Rollen, Bots und Events. Antworte immer auf Deutsch, klar und direkt. Kein Markdown, keine Sternchen.";
+    const reply = await callGroq(chatHistory, system);
+    removeTyping();
+    chatHistory.push({ role: 'assistant', content: reply });
+    addMessage('nexus', reply);
+  } catch(e) {
+    removeTyping();
+    addMessage('nexus', 'Fehler bei der Verbindung. Bitte versuche es erneut.');
+  }
+  document.getElementById('sendBtn').disabled = false;
+  input.focus();
+}
+
+async function generatePlan() {
+  let type = selectedType;
+  if (type === 'custom') {
+    type = document.getElementById('customInput').value.trim();
+    if (!type) return;
+  }
+  document.getElementById('generateBtn').disabled = true;
+  document.getElementById('generateBtn').textContent = 'Generiere...';
+  const resultBox = document.getElementById('resultBox');
+  resultBox.classList.remove('visible');
+  try {
+    const system = "Du bist Nexus, ein Discord Server Experte. Antworte IMMER auf Deutsch. Kein Markdown, keine Sternchen. Nur sauberer Text mit Einrückungen. Benutze Pfeile (->), Bindestriche (-) und GROSSBUCHSTABEN für Überschriften.";
+    const prompt = `Erstelle einen kompletten Discord Server Plan für einen: ${type}\n\n1. ROLLEN (Name + Beschreibung + Farbe)\n2. KATEGORIEN UND CHANNELS\n3. BERECHTIGUNGEN\n4. EMPFOHLENE BOTS\n5. TIPPS`;
+    const result = await callGroq([{ role: 'user', content: prompt }], system);
+    resultBox.textContent = result;
+    resultBox.classList.add('visible');
+  } catch(e) {
+    resultBox.textContent = 'Fehler bei der Verbindung. Bitte versuche es erneut.';
+    resultBox.classList.add('visible');
+  }
+  document.getElementById('generateBtn').disabled = false;
+  document.getElementById('generateBtn').textContent = 'Server Plan Generieren';
+}
+</script>
+</body>
+</html>
